@@ -6,7 +6,16 @@
 const CACHE = 'nbby-v1';
 const BASE = new URL('./', self.location.href).href;
 
-self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('install', e => {
+  e.waitUntil((async () => {
+    try {
+      /* 先把页面本身（BASE / index.html）放进缓存：第一次访问后断网也能开 */
+      const c = await caches.open(CACHE);
+      await Promise.all([BASE, BASE + 'index.html'].map(u => c.add(u).catch(() => {})));
+    } catch (_) {}
+    await self.skipWaiting();
+  })());
+});
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 
 const isDoc = (req, u) => req.mode === 'navigate' || u.endsWith('/') || u.split('?')[0].endsWith('.html');
@@ -37,4 +46,3 @@ self.addEventListener('fetch', e => {
   if (!req.url.startsWith(BASE)) return;
   e.respondWith(isDoc(req, req.url) ? netFirst(req) : cacheFirst(req));
 });
-
